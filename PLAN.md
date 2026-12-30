@@ -7,7 +7,11 @@ A small web app for one group of friends to plan their boardgame nights. The UI 
 - Coffee means "I'd like coffee at this game night", so the host knows how much to brew.
 - People say whether they are coming ("Ich bin dabei" / "Vielleicht" / "Ich kann nicht").
   A maybe can order coffee and bring snacks, and is still reminded two days before to decide.
-- Anyone can add dates. Only the creator can edit or delete one.
+- Anyone can add and edit dates. Only the creator can delete one.
+- A date can repeat weekly (`serie`). The app then keeps dates four weeks ahead, checked every minute. They are normal
+  dates: moving, editing or deleting one leaves the others alone, and a deleted week does not come back. Notes are not
+  repeated. A new start time can be applied to all later dates. Ending the repetition removes later dates nobody has
+  touched. Only the first date is announced.
 - Access is one shared invite link. You enter a name once, a cookie remembers you, no passwords.
   Entering a known name on a new device asks "Bist du das?" and signs in as that person. Anyone
   with the link could pose as someone else, which is accepted.
@@ -29,7 +33,7 @@ A small web app for one group of friends to plan their boardgame nights. The UI 
 - Installable on phones (manifest and icons, `scripts/make-icons.mjs`). The settings explain how, the start page
   nudges phone users until they install it or tap "Nicht jetzt" (remembered per device).
 - Notifications (optional, need `VAPID_PRIVATE_KEY`): switched on per device, chosen per person under
-  `/einstellungen`. New date (everyone but its creator), missing answer (two days before, 18:00), day of
+  `/einstellungen`. New or moved date (everyone but whoever did it), missing answer (two days before, 18:00), day of
   the game night (12:00, or two hours before an early start), coffee list for the host (two hours before,
   off by default, so the host switches it on). Reminders are up to 3 hours late after an outage, then
   dropped, and never sent twice. Moving a date plans them again.
@@ -54,6 +58,7 @@ Node (runs TypeScript directly, no build step), Hono with server-rendered HTML, 
 | `person` | name, colour | 1 |
 | `session` | token hash, person (one per device) | 1 |
 | `termin` | date, time, note, created by, day before it was moved | 2 |
+| `serie` | next day to add, time, started by | later |
 | `teilnahme` | termin, person (unique pair), yes, maybe or no | 2 |
 | `kaffee` | termin, person (unique pair) | 2 |
 | `mitbringsel` | termin, person (unique pair), free text for snacks and drinks | later |

@@ -4,6 +4,7 @@ import { MIN_CODE_WORD, normalize } from './codeword.ts'
 import { openDb } from './db.ts'
 import { remind } from './erinnerungen.ts'
 import { createPush } from './push.ts'
+import * as serie from './serie.ts'
 import { berlinTime } from './time.ts'
 
 const { INVITE_CODE = '', CODE_WORD = '', VAPID_PRIVATE_KEY = '', BASE_URL = 'http://localhost:3000', PORT = '3000', DB_PATH = 'data/spieleabend.db' } = process.env
@@ -19,10 +20,19 @@ if (CODE_WORD && normalize(CODE_WORD).length < MIN_CODE_WORD) {
 const push = VAPID_PRIVATE_KEY ? createPush(VAPID_PRIVATE_KEY, BASE_URL) : undefined
 
 const db = openDb(DB_PATH)
+const clock = () => berlinTime(new Date())
+serie.fill(db, clock())
 const server = serve({ fetch: createApp({ db, inviteCode: INVITE_CODE, codeWord: CODE_WORD, push, baseUrl: BASE_URL }).fetch, port: Number(PORT) }, (info) =>
   console.log(`Listening on port ${info.port}`))
 
-const timer = push && setInterval(() => remind(db, push.send, berlinTime(new Date())).catch(console.error), 60_000)
+const timer = setInterval(() => {
+  try {
+    serie.fill(db, clock())
+  } catch (err) {
+    console.error(err)
+  }
+  if (push) remind(db, push.send, clock()).catch(console.error)
+}, 60_000)
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => { clearInterval(timer); server.close(() => { db.close(); process.exit(0) }) })

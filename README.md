@@ -3,6 +3,7 @@
 A small web app for one group of friends to plan their boardgame nights. The interface is in German.
 
 - Say whether you are coming, order coffee and enter which snacks you bring
+- Add single dates or let one repeat every week
 - Propose games from a shared collection and vote for or against them
 - Optional push notifications, installable on phones
 - Share a date in your group chat, whichever messenger you use, and enter answers from copied chat messages

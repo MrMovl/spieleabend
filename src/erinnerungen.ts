@@ -54,14 +54,14 @@ const devices = (db: DatabaseSync, art: Art) =>
               FROM push_abo a JOIN session s ON s.token_hash = a.token_hash JOIN person p ON p.id = s.person_id
               WHERE p.${art} = 1`).all() as (Abo & { personId: number })[]
 
-/** Tells everyone but the creator, who is also the only one who can move a date, about a new or moved date. */
-export async function announce(db: DatabaseSync, send: Send, terminId: number, now: string): Promise<void> {
+/** Tells everyone about a new or moved date, except the person who added or moved it. */
+export async function announce(db: DatabaseSync, send: Send, terminId: number, actorId: number, now: string): Promise<void> {
   const t = termine.find(db, terminId, now)
   if (!t) return
-  await deliver(db, send, devices(db, 'push_neu').filter((d) => d.personId !== t.createdBy), {
+  await deliver(db, send, devices(db, 'push_neu').filter((d) => d.personId !== actorId), {
     ...(t.verschobenVon
       ? { title: 'Spieleabend verschoben', body: `Neu: ${when(t)}, statt ${weekday(t.verschobenVon)}, ${dayMonth(t.verschobenVon)}. Kannst du da auch?` }
-      : { title: 'Neuer Spieleabend', body: `${when(t)}. Bist du dabei?` }),
+      : { title: 'Neuer Spieleabend', body: `${when(t)}${t.serieId ? ', ab dann jede Woche' : ''}. Bist du dabei?` }),
     // With the day in the tag, a move makes the phone buzz again instead of silently replacing the first message.
     url: `/termine/${t.id}`, tag: `termin-${t.id}-${t.tag}`,
   }, 86_400)

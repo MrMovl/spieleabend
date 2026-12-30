@@ -174,7 +174,7 @@ const tisch = (t: Termin, me: Person, home: boolean, share: Share) => {
   const absent = isIn(t.abgesagt, me.id)
   const answered = [t.dabei, t.vielleicht, t.abgesagt].some((people) => isIn(people, me.id))
   const wantsCoffee = isIn(t.kaffee, me.id)
-  const heading = html`<span class="weekday">${weekday(t.tag)}, ${t.beginn} Uhr</span> <span class="day">${dayMonth(t.tag)}</span>`
+  const heading = html`<span class="weekday">${weekday(t.tag)}, ${t.beginn} Uhr${t.serieId && !t.verschobenVon && ' · jede Woche'}</span> <span class="day">${dayMonth(t.tag)}</span>`
   return html`
   <section class="felt">
     ${home ? html`<h2><a href="/termine/${t.id}">${heading}</a></h2>` : html`<h1>${heading}</h1>`}
@@ -246,6 +246,7 @@ export function home(me: Person, termine: { kommend: Termin[]; vorbei: Termin[] 
       <summary>Neuer Termin</summary>
       <form class="stack" method="post" action="/termine">
         ${terminFields(rejected?.values ?? {}, today)}
+        <label class="check"><input type="checkbox" name="woche" value="1" ${rejected?.values.woche === '1' ? 'checked' : ''}> Jede Woche wiederholen</label>
         ${problem(rejected)}
         <button>Termin eintragen</button>
       </form>
@@ -367,18 +368,24 @@ export function termin(me: Person, t: Termin, spiele: Spiel[], today: string, sh
         </details>
       </details>`}
     </section>
-    ${!t.vorbei && t.createdBy === me.id && html`
+    ${!t.vorbei && html`
     <details class="panel" ${rejected.termin ? 'open' : ''}>
       <summary>Termin bearbeiten</summary>
       <form class="stack" method="post" action="/termine/${t.id}/bearbeiten">
         ${terminFields(rejected.termin?.values ?? t, today)}
+        ${t.serieId && html`<label class="check"><input type="checkbox" name="folgende" value="1" ${rejected.termin?.values.folgende === '1' ? 'checked' : ''}> Beginn auch für alle späteren Termine ändern</label>`}
         <p class="hint">Wenn du den Tag änderst, müssen alle neu zu- oder absagen, auch du. Kaffee und Mitbringsel werden gelöscht, Spielvorschläge und Stimmen bleiben. Wer Benachrichtigungen für neue Termine an hat, bekommt Bescheid.</p>
         ${problem(rejected.termin)}
         <button>Änderungen speichern</button>
       </form>
-      <details class="remove"><summary>Termin löschen</summary>
-        <form method="post" action="/termine/${t.id}/loeschen"><p>Alle Zusagen, Vorschläge und Stimmen gehen dabei verloren.</p><button class="danger">Endgültig löschen</button></form>
+      <details class="remove"><summary>${t.serieId ? 'Wiederholung beenden' : 'Jede Woche wiederholen'}</summary>
+        <form method="post" action="/termine/${t.id}/wiederholung">${t.serieId
+          ? html`<p>Dieser Termin bleibt. Spätere Termine verschwinden, wenn dort noch niemand etwas eingetragen hat.</p><button name="wert" value="nein">Wiederholung beenden</button>`
+          : html`<p>Ab jetzt steht jeden ${weekday(t.tag)} um ${t.beginn} Uhr ein Termin drin, immer vier Wochen im Voraus.</p><button name="wert" value="ja">Jede Woche wiederholen</button>`}</form>
       </details>
+      ${t.createdBy === me.id && html`<details class="remove"><summary>Termin löschen</summary>
+        <form method="post" action="/termine/${t.id}/loeschen"><p>Alle Zusagen, Vorschläge und Stimmen gehen dabei verloren.${t.serieId && ' Die anderen Termine der Wiederholung bleiben.'}</p><button class="danger">Endgültig löschen</button></form>
+      </details>`}
     </details>`}
   `, me)
 }

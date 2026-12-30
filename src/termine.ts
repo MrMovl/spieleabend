@@ -16,6 +16,8 @@ export type Termin = TerminInput & {
   createdBy: number
   /** The day it was planned for before it was last moved. */
   verschobenVon: string | null
+  /** Set if it belongs to a weekly series. */
+  serieId: number | null
   dabei: Person[]
   vielleicht: Person[]
   abgesagt: Person[]
@@ -37,8 +39,8 @@ export const isAntwort = (value: unknown): value is Antwort => typeof value === 
 const has = (people: Person[], id: number) => people.some((p) => p.id === id)
 export const isIn = has
 
-type Row = TerminInput & { id: number; createdBy: number; verschobenVon: string | null }
-const COLUMNS = 'id, tag, beginn, notiz, created_by AS createdBy, verschoben_von AS verschobenVon'
+type Row = TerminInput & { id: number; createdBy: number; verschobenVon: string | null; serieId: number | null }
+const COLUMNS = 'id, tag, beginn, notiz, created_by AS createdBy, verschoben_von AS verschobenVon, serie_id AS serieId'
 
 function load(db: DatabaseSync, row: Row, now: string): Termin {
   const answers = db
@@ -100,10 +102,10 @@ export function dayTaken(db: DatabaseSync, tag: string, exceptId = 0): boolean {
   return !!db.prepare('SELECT 1 FROM termin WHERE tag = ? AND id <> ?').get(tag, exceptId)
 }
 
-export function create(db: DatabaseSync, input: TerminInput, personId: number): number {
+export function create(db: DatabaseSync, input: TerminInput, personId: number, serieId: number | null = null): number {
   const row = db
-    .prepare('INSERT INTO termin (tag, beginn, notiz, created_by) VALUES (?, ?, ?, ?) RETURNING id')
-    .get(input.tag, input.beginn, input.notiz, personId) as { id: number }
+    .prepare('INSERT INTO termin (tag, beginn, notiz, created_by, serie_id) VALUES (?, ?, ?, ?, ?) RETURNING id')
+    .get(input.tag, input.beginn, input.notiz, personId, serieId) as { id: number }
   return row.id
 }
 

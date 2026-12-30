@@ -138,7 +138,7 @@ test('late reminders are dropped, moving a date plans them again', async () => {
   assert.deepEqual((await at('2027-01-26T18:01:00Z')).result, [])
 })
 
-test('moving a date tells everyone but the creator, changing the time does not', async () => {
+test('moving a date tells everyone but the one who moved it, changing the time does not', async () => {
   const { add, take, anna, kim } = await setup()
   await add('2027-01-20')
   await kim.post('/benachrichtigungen', { push_tag: '1' })
@@ -149,6 +149,17 @@ test('moving a date tells everyone but the creator, changing the time does not',
   const { result, bodies } = take()
   assert.deepEqual(result, ['ben: Spieleabend verschoben'])
   assert.equal(bodies[0], 'Neu: Freitag, 22. Januar, 18:00 Uhr, statt Mittwoch, 20. Januar. Kannst du da auch?')
+  await kim.post('/termine/1/bearbeiten', { tag: '2027-01-23', beginn: '18:00' })
+  assert.deepEqual(take().result, ['anna: Spieleabend verschoben', 'ben: Spieleabend verschoben'])
+})
+
+test('a weekly series is announced once, but every date has its reminders', async () => {
+  const { anna, take, at } = await setup()
+  await anna.post('/termine', { tag: '2027-01-15', beginn: '19:00', woche: '1' })
+  const { result, bodies } = take()
+  assert.deepEqual(result, ['ben: Neuer Spieleabend', 'kim: Neuer Spieleabend'])
+  assert.equal(bodies[0], 'Freitag, 15. Januar, 19:00 Uhr, ab dann jede Woche. Bist du dabei?')
+  assert.equal((await at('2027-01-20T17:00:00Z')).result.filter((m) => m.endsWith('Bist du dabei?')).length, 3)
 })
 
 test('signing out, switching off and vanished devices stop messages', async () => {

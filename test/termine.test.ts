@@ -37,12 +37,11 @@ test('anyone can add a date, one per day, not in the past, only valid ones', asy
   assert.equal(await add('2027-02-20', '25:00'), 422)
 })
 
-test('only the creator can edit or delete a date', async () => {
+test('anyone can edit a date, only the creator can delete it', async () => {
   const { anna, ben, load } = await setup()
   const change = { tag: '2027-01-16', beginn: '20:00', notiz: '' }
-  assert.equal((await ben.post('/termine/1/bearbeiten', change)).status, 403)
   assert.equal((await ben.post('/termine/1/loeschen')).status, 403)
-  assert.equal((await anna.post('/termine/1/bearbeiten', change)).status, 303)
+  assert.equal((await ben.post('/termine/1/bearbeiten', change)).status, 303)
   assert.equal(load().tag, '2027-01-16')
   await ben.post('/termine/1/teilnahme', { wert: 'ja' })
   await ben.post('/termine/1/spiele', { name: 'Azul' })

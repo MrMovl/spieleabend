@@ -115,6 +115,13 @@ export const migrations: (string | ((db: DatabaseSync) => void))[] = [
    ALTER TABLE teilnahme_neu RENAME TO teilnahme;`,
   'ALTER TABLE termin ADD COLUMN verschoben_von TEXT;',
   'ALTER TABLE person ADD COLUMN push_teilen INTEGER NOT NULL DEFAULT 1 CHECK (push_teilen IN (0, 1));',
+  `CREATE TABLE serie (
+     id INTEGER PRIMARY KEY,
+     naechster TEXT NOT NULL,
+     beginn TEXT NOT NULL,
+     created_by INTEGER NOT NULL REFERENCES person(id)
+   ) STRICT;
+   ALTER TABLE termin ADD COLUMN serie_id INTEGER REFERENCES serie(id) ON DELETE SET NULL;`,
 ]
 
 /** All or nothing: if the function throws, nothing is saved. */

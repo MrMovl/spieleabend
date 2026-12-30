@@ -14,6 +14,7 @@ import * as nachrichten from './nachrichten.ts'
 import * as people from './people.ts'
 import * as abos from './push.ts'
 import * as sammlung from './sammlung.ts'
+import * as serie from './serie.ts'
 import { shareText, when } from './teilen.ts'
 import * as termine from './termine.ts'
 import { berlinTime } from './time.ts'
@@ -204,8 +205,9 @@ export function createApp({ db, inviteCode, codeWord, push, baseUrl, now = () =>
     }
     const id = termine.create(db, input.value, c.get('person').id)
     erinnerungen.plan(db, { id, ...input.value }, clock())
+    if (values.woche === '1') serie.start(db, { id, ...input.value }, c.get('person').id, clock())
     // Not awaited: adding a date must not wait for push services.
-    if (push) erinnerungen.announce(db, push.send, id, clock()).catch(console.error)
+    if (push) erinnerungen.announce(db, push.send, id, c.get('person').id, clock()).catch(console.error)
     return c.redirect(`/termine/${id}?teilen=1`, 303)
   })
 
@@ -218,7 +220,6 @@ export function createApp({ db, inviteCode, codeWord, push, baseUrl, now = () =>
     const values = await formOf(c)
     const termin = terminOf(c.req.param('id'))
     if (!termin) return missing(c)
-    if (termin.createdBy !== c.get('person').id) return refuse(c, 403, 'Nur wer den Termin eingetragen hat, kann ihn ändern.')
     if (termin.vorbei) return over(c)
     const input = parseTermin(values, today())
     const error = !input.ok ? input.error : termine.dayTaken(db, input.value.tag, termin.id) ? DAY_TAKEN : null
@@ -229,8 +230,19 @@ export function createApp({ db, inviteCode, codeWord, push, baseUrl, now = () =>
     if (moved) termine.move(db, termin, input.value)
     else termine.update(db, termin.id, input.value)
     erinnerungen.plan(db, { id: termin.id, ...input.value }, clock())
-    if (push && moved) erinnerungen.announce(db, push.send, termin.id, clock()).catch(console.error)
+    if (termin.serieId && values.folgende === '1') serie.setBeginn(db, termin.serieId, termin.tag, input.value.beginn, clock())
+    if (push && moved) erinnerungen.announce(db, push.send, termin.id, c.get('person').id, clock()).catch(console.error)
     return c.redirect(`/termine/${termin.id}${moved ? '?teilen=1' : ''}`, 303)
+  })
+
+  app.post('/termine/:id/wiederholung', async (c) => {
+    const { wert } = await formOf(c)
+    const termin = terminOf(c.req.param('id'))
+    if (!termin) return missing(c)
+    if (termin.vorbei) return over(c)
+    if (wert === 'ja' && !termin.serieId) serie.start(db, termin, c.get('person').id, clock())
+    if (wert === 'nein' && termin.serieId) serie.end(db, termin.serieId, termin.tag)
+    return c.redirect(`/termine/${termin.id}`, 303)
   })
 
   app.post('/termine/:id/loeschen', (c) => {
