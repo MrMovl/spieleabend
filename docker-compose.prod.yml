@@ -1,0 +1,19 @@
+# Bound to localhost only; the host's reverse proxy handles TLS and forwards here.
+services:
+  web:
+    image: ${APP_IMAGE:-spieleabend:latest}
+    build:
+      context: .
+    init: true
+    ports:
+      - "127.0.0.1:4010:3000"
+    environment:
+      INVITE_CODE: ${INVITE_CODE:?set in .env}
+      CODE_WORD: ${CODE_WORD:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      BASE_URL: ${BASE_URL:?set in .env}
+    volumes:
+      - data:/app/data
+    restart: unless-stopped
+volumes:
+  data:
