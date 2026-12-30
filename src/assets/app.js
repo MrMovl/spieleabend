@@ -33,6 +33,33 @@ document.addEventListener('submit', async (event) => {
   }
 })
 
+// Entering ratings: every tap counts at once, also fast ones and two for the same number. The requests
+// go out one after the other, and the page takes over the server's numbers after the last one.
+let ratingQueue = Promise.resolve()
+let ratingsOpen = 0
+document.addEventListener('submit', (event) => {
+  const form = event.target
+  if (!form.matches('[data-rating]')) return
+  event.preventDefault()
+  const button = event.submitter
+  const body = new URLSearchParams(new FormData(form, button))
+  const count = button.querySelector('[data-count]')
+  if (count) {
+    count.textContent = `${(parseInt(count.textContent) || 0) + 1}×`
+    button.classList.add('on')
+  }
+  ratingsOpen++
+  ratingQueue = ratingQueue.then(async () => {
+    const response = await fetch(form.action, { method: 'POST', body })
+    if (!response.ok) throw new Error(String(response.status))
+    const page = new DOMParser().parseFromString(await response.text(), 'text/html')
+    if (--ratingsOpen) return
+    const focused = document.activeElement?.id
+    document.querySelector('[data-rating]').replaceWith(page.querySelector('[data-rating]'))
+    if (focused) document.getElementById(focused)?.focus({ preventScroll: true })
+  }).catch(() => location.reload())
+})
+
 // Phones open their share menu with every messenger in it. Elsewhere the message is copied.
 if (navigator.share || navigator.clipboard) {
   document.documentElement.classList.add('can-share')

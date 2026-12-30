@@ -5,6 +5,7 @@ A small web app for one group of friends to plan their boardgame nights. The int
 - Say whether you are coming, order coffee and enter which snacks you bring
 - Add single dates or let one repeat every week
 - Propose games from a shared collection and vote for or against them
+- Rate the games you played: one person taps a number from 1 to 10 for everyone at the table
 - Optional push notifications, installable on phones
 - Share a date in your group chat, whichever messenger you use, and enter answers from copied chat messages
 - No accounts: one invite link for the group, then only a name

@@ -122,6 +122,14 @@ export const migrations: (string | ((db: DatabaseSync) => void))[] = [
      created_by INTEGER NOT NULL REFERENCES person(id)
    ) STRICT;
    ALTER TABLE termin ADD COLUMN serie_id INTEGER REFERENCES serie(id) ON DELETE SET NULL;`,
+  `CREATE TABLE wertung (
+     id INTEGER PRIMARY KEY,
+     termin_id INTEGER NOT NULL REFERENCES termin(id) ON DELETE CASCADE,
+     spiel_id INTEGER NOT NULL REFERENCES spiel(id),
+     punkte INTEGER NOT NULL CHECK (punkte BETWEEN 1 AND 10)
+   ) STRICT;
+   CREATE INDEX wertung_termin ON wertung (termin_id, spiel_id);
+   CREATE INDEX wertung_spiel ON wertung (spiel_id);`,
 ]
 
 /** All or nothing: if the function throws, nothing is saved. */

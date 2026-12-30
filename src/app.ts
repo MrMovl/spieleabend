@@ -19,6 +19,7 @@ import { shareText, when } from './teilen.ts'
 import * as termine from './termine.ts'
 import { berlinTime } from './time.ts'
 import * as views from './views.ts'
+import * as wertung from './wertung.ts'
 
 type Config = { db: DatabaseSync; inviteCode: string; codeWord?: string; push?: abos.Push; baseUrl: string; now?: () => Date }
 type Env = { Variables: { person: people.Person } }
@@ -213,7 +214,7 @@ export function createApp({ db, inviteCode, codeWord, push, baseUrl, now = () =>
 
   app.get('/termine/:id', (c) => {
     const termin = terminOf(c.req.param('id'))
-    return termin ? c.html(views.termin(c.get('person'), termin, sammlung.list(db), today(), shareMessage, {}, c.req.query('teilen') === '1')) : missing(c)
+    return termin ? c.html(views.termin(c.get('person'), termin, sammlung.list(db), today(), shareMessage, {}, c.req.query('teilen') === '1', wertung.list(db, termin.id))) : missing(c)
   })
 
   app.post('/termine/:id/bearbeiten', async (c) => {
@@ -224,7 +225,7 @@ export function createApp({ db, inviteCode, codeWord, push, baseUrl, now = () =>
     const input = parseTermin(values, today())
     const error = !input.ok ? input.error : termine.dayTaken(db, input.value.tag, termin.id) ? DAY_TAKEN : null
     if (!input.ok || error) {
-      return c.html(views.termin(c.get('person'), termin, sammlung.list(db), today(), shareMessage, { termin: { values, error: error! } }), 422)
+      return c.html(views.termin(c.get('person'), termin, sammlung.list(db), today(), shareMessage, { termin: { values, error: error! } }, false, wertung.list(db, termin.id)), 422)
     }
     const moved = input.value.tag !== termin.tag
     if (moved) termine.move(db, termin, input.value)
@@ -362,6 +363,39 @@ export function createApp({ db, inviteCode, codeWord, push, baseUrl, now = () =>
     }
     if (!termine.propose(db, termin.id, spielId, c.get('person').id)) return refuseSpiel('Dieses Spiel ist schon vorgeschlagen.')
     return c.redirect(`/termine/${termin.id}#spiele`, 303)
+  })
+
+  // Ratings have no closing time: game nights run past midnight, and some votes come in the next day.
+  const TOO_EARLY = 'Bewerten könnt ihr, sobald der Spieleabend begonnen hat.'
+
+  app.get('/termine/:id/bewerten', (c) => {
+    const termin = terminOf(c.req.param('id'))
+    if (!termin) return missing(c)
+    if (!termin.gestartet) return refuse(c, 409, TOO_EARLY)
+    return c.html(views.bewerten(c.get('person'), termin, sammlung.list(db), wertung.list(db, termin.id)))
+  })
+
+  const ratingOf = (termin: termine.Termin | undefined, spielId: string) =>
+    termin && /^\d{1,15}$/.test(spielId) ? wertung.find(db, termin.id, Number(spielId)) : undefined
+
+  app.get('/termine/:id/bewerten/:spiel', (c) => {
+    const termin = terminOf(c.req.param('id'))
+    const rating = ratingOf(termin, c.req.param('spiel'))
+    if (!termin || !rating) return missing(c)
+    if (!termin.gestartet) return refuse(c, 409, TOO_EARLY)
+    return c.html(views.wertung(c.get('person'), termin, rating))
+  })
+
+  app.post('/termine/:id/bewerten/:spiel', async (c) => {
+    const punkte = text((await formOf(c)).punkte)
+    const termin = terminOf(c.req.param('id'))
+    const rating = ratingOf(termin, c.req.param('spiel'))
+    if (!termin || !rating) return missing(c)
+    if (!termin.gestartet) return refuse(c, 409, TOO_EARLY)
+    if (punkte === 'zurueck') wertung.undo(db, termin.id, rating.spielId)
+    else if (/^([1-9]|10)$/.test(punkte)) wertung.add(db, termin.id, rating.spielId, Number(punkte))
+    else return refuse(c, 409, 'Bitte wählt eine Zahl von 1 bis 10.')
+    return c.redirect(`/termine/${termin.id}/bewerten/${rating.spielId}`, 303)
   })
 
   app.get('/sammlung', (c) => c.html(views.sammlung(c.get('person'), sammlung.list(db))))

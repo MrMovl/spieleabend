@@ -4,9 +4,10 @@ import { ARTEN, type Auswahl } from './erinnerungen.ts'
 import { MAX_GAME, MAX_NOTE, MAX_SNACK, type Form, type SpielInput } from './input.ts'
 import { COLORS, colorOf, MAX_NAME, type Person } from './people.ts'
 import { findSender, guess, type Absender } from './nachrichten.ts'
-import type { Spiel } from './sammlung.ts'
+import type { Beliebt, Spiel } from './sammlung.ts'
 import { isIn, type Termin, type Vorschlag } from './termine.ts'
-import { dayMonth, fullDate, weekday } from './time.ts'
+import type { Wertung } from './wertung.ts'
+import { addMinutes, dayMonth, fullDate, weekday } from './time.ts'
 
 type Html = ReturnType<typeof html>
 /** A rejected form: what was typed and what is wrong with it. */
@@ -178,7 +179,7 @@ const tisch = (t: Termin, me: Person, home: boolean, share: Share) => {
   return html`
   <section class="felt">
     ${home ? html`<h2><a href="/termine/${t.id}">${heading}</a></h2>` : html`<h1>${heading}</h1>`}
-    ${t.verschobenVon && !t.vorbei && html`<p class="moved"><strong>Verschoben</strong>, vorher ${weekday(t.verschobenVon)}, ${dayMonth(t.verschobenVon)}.${!answered && ' Bitte sag noch einmal, ob du kannst.'}</p>`}
+    ${t.verschobenVon && !t.vorbei && html`<p class="moved"><strong>Verschoben</strong>, vorher ${weekday(t.verschobenVon)}, ${dayMonth(t.verschobenVon).replace(' ', '\u00a0')}.${!answered && ' Bitte sag noch einmal, ob du kannst.'}</p>`}
     ${t.notiz && html`<p class="note">${t.notiz}</p>`}
     ${!t.vorbei && html`
     <div class="actions">
@@ -220,6 +221,9 @@ const terminLink = (t: Termin, me: Person) => {
 
 export function home(me: Person, termine: { kommend: Termin[]; vorbei: Termin[] }, today: string, share: Share, rejected?: Rejected) {
   const [next, ...later] = termine.kommend
+  // Until the end of the next day, because game nights run past midnight.
+  const last = termine.vorbei[0]
+  const played = next?.gestartet ? next : last && addMinutes(`${last.tag} 12:00`, 1440).slice(0, 10) === today ? last : undefined
   return layout('Termine', html`
     <section class="nudge" data-nudge hidden>
       <h2>Hol dir die App aufs Handy</h2>
@@ -230,6 +234,11 @@ export function home(me: Person, termine: { kommend: Termin[]; vorbei: Termin[] 
         <button type="button" class="quiet" data-nudge-close>Nicht jetzt</button>
       </div>
     </section>
+    ${played && html`<section class="nudge">
+      <h2>Schon gespielt?</h2>
+      <p>Haltet kurz fest, wie es euch gefallen hat. Eine Person tippt für alle.</p>
+      <div class="actions"><a class="button" href="/termine/${played.id}/bewerten">Spiel bewerten</a></div>
+    </section>`}
     <h1>${next ? 'Nächster Spieleabend' : 'Noch kein Spieleabend geplant'}</h1>
     ${next
       ? html`${tisch(next, me, true, share)}
@@ -256,11 +265,13 @@ export function home(me: Person, termine: { kommend: Termin[]; vorbei: Termin[] 
   `, me)
 }
 
-function facts(s: SpielInput, ...more: string[]): string {
+const average = (value: number) => `Ø ${value.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`
+
+function facts(s: SpielInput & Beliebt, ...more: string[]): string {
   const { minPlayers: min, maxPlayers: max } = s
   const players = min && max ? (min === max ? plural(min, 'Person', 'Personen') : `${min}–${max} Personen`)
     : min ? `ab ${plural(min, 'Person', 'Personen')}` : max ? `bis ${plural(max, 'Person', 'Personen')}` : ''
-  return [players, s.minutes && `${s.minutes} Min.`, ...more].filter(Boolean).join(' · ')
+  return [players, s.minutes && `${s.minutes} Min.`, s.schnitt && `${average(s.schnitt)} (${plural(s.stimmen, 'Stimme', 'Stimmen')})`, ...more].filter(Boolean).join(' · ')
 }
 
 const gameName = (s: SpielInput) => (s.link ? html`<a href="${s.link}" target="_blank" rel="noopener noreferrer">${s.name}</a>` : s.name)
@@ -339,7 +350,51 @@ const spiel = (s: Vorschlag, t: Termin, me: Person) => {
   </li>`
 }
 
-export function termin(me: Person, t: Termin, spiele: Spiel[], today: string, share: Share, rejected: { termin?: Rejected; spiel?: Rejected } = {}, tellGroup = false) {
+const mean = (punkte: number[]) => punkte.reduce((sum, p) => sum + p, 0) / punkte.length
+const summary = (punkte: number[]) => (punkte.length ? `${average(mean(punkte))} · ${plural(punkte.length, 'Stimme', 'Stimmen')}` : 'Noch keine Stimmen')
+
+/** On the date's page once it has started: what was rated, and the way to rate more. */
+const rated = (t: Termin, wertungen: Wertung[]) => html`
+  <section>
+    <h2>Wie war’s?</h2>
+    ${wertungen.length > 0 && html`<ul class="top">${wertungen.map((w) => html`<li><a href="/termine/${t.id}/bewerten/${w.spielId}">${w.name}</a><span class="tally">${summary(w.punkte)}</span></li>`)}</ul>`}
+    <p><a class="button" href="/termine/${t.id}/bewerten">Spiel bewerten</a></p>
+  </section>`
+
+/** Step one: which game? Proposals of this date come first, one of them is usually what was played. */
+export function bewerten(me: Person, t: Termin, spiele: Spiel[], wertungen: Wertung[]) {
+  const proposed = t.spiele.map((v) => ({ id: v.spielId, name: v.name }))
+  const all = [...proposed, ...spiele.filter((s) => !proposed.some((p) => p.id === s.id))]
+  return layout('Spiel bewerten', html`
+    <p class="back"><a href="/termine/${t.id}">${weekday(t.tag)}, ${dayMonth(t.tag)}</a></p>
+    <h1>Was habt ihr gespielt?</h1>
+    ${filter('gespielt')}
+    <ul id="gespielt" class="list">${all.map((s) => {
+      const punkte = wertungen.find((w) => w.spielId === s.id)?.punkte
+      return html`<li data-name="${s.name}"><a class="termin" href="/termine/${t.id}/bewerten/${s.id}"><span class="termin-date">${s.name}</span>${punkte && html`<span class="termin-meta">${summary(punkte)}</span>`}</a></li>`
+    })}</ul>
+    <p class="hint">Fehlt das Spiel? Trag es zuerst in die <a href="/sammlung">Sammlung</a> ein.</p>`, me)
+}
+
+/** Step two: one person asks around and taps a number for every vote. */
+export function wertung(me: Person, t: Termin, { spielId, name, punkte }: Wertung) {
+  return layout(`${name} bewerten`, html`
+    <p class="back"><a href="/termine/${t.id}">${weekday(t.tag)}, ${dayMonth(t.tag)}</a></p>
+    <h1>Wie war ${name}?</h1>
+    <p>Fragt in die Runde und tippt für jede Stimme auf die Zahl.</p>
+    <form class="rating" data-rating method="post" action="/termine/${t.id}/bewerten/${spielId}">
+      <div class="numbers">${Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
+        const count = punkte.filter((p) => p === n).length
+        return html`<button class="toggle${count ? ' on' : ''}" id="punkte-${n}" name="punkte" value="${n}" aria-label="${n} von 10, ${plural(count, 'Stimme', 'Stimmen')}">${n}<small data-count>${count ? `${count}×` : ''}</small></button>`
+      })}</div>
+      <p class="scale"><span>1 = nie wieder</span><span>10 = sofort nochmal</span></p>
+      <p class="score" role="status">${summary(punkte)}</p>
+      ${punkte.length > 0 && html`<button class="link" id="zurueck" name="punkte" value="zurueck">Letzte Stimme zurücknehmen (${punkte.at(-1)})</button>`}
+    </form>
+    <div class="actions"><a class="button" href="/termine/${t.id}">Fertig</a><a class="button quiet" href="/termine/${t.id}/bewerten">Noch ein Spiel</a></div>`, me)
+}
+
+export function termin(me: Person, t: Termin, spiele: Spiel[], today: string, share: Share, rejected: { termin?: Rejected; spiel?: Rejected } = {}, tellGroup = false, wertungen: Wertung[] = []) {
   return layout(fullDate(t.tag), html`
     <p class="back"><a href="/">Alle Termine</a></p>
     ${tellGroup && !t.vorbei && html`<section class="nudge share-only">
@@ -349,6 +404,7 @@ export function termin(me: Person, t: Termin, spiele: Spiel[], today: string, sh
     </section>`}
     ${tisch(t, me, false, share)}
     ${!t.vorbei && html`<p><a class="button quiet" href="/uebernehmen?termin=${t.id}">Nachrichten aus dem Chat eintragen</a></p>`}
+    ${t.gestartet && rated(t, wertungen)}
     <section id="spiele">
       <h2>Spiele</h2>
       ${t.gestartet && html`<p>Die Abstimmung ist beendet.</p>`}

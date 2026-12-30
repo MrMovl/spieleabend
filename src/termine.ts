@@ -2,8 +2,9 @@ import type { DatabaseSync } from 'node:sqlite'
 import { transaction } from './db.ts'
 import type { TerminInput, SpielInput } from './input.ts'
 import type { Person } from './people.ts'
+import type { Beliebt } from './sammlung.ts'
 
-export type Vorschlag = SpielInput & {
+export type Vorschlag = SpielInput & Beliebt & {
   id: number
   spielId: number
   terminId: number
@@ -59,9 +60,11 @@ function load(db: DatabaseSync, row: Row, now: string): Termin {
     .all(row.id) as (Person & { wert: number; spiel: number })[]
   const games = db
     .prepare(`SELECT v.id, v.termin_id AS terminId, v.spiel_id AS spielId, s.name, s.min_players AS minPlayers, s.max_players AS maxPlayers,
-                     s.minutes, s.link, p.id AS personId, p.name AS personName
+                     s.minutes, s.link,
+                     (SELECT avg(punkte) FROM wertung WHERE spiel_id = s.id) AS schnitt, (SELECT count(*) FROM wertung WHERE spiel_id = s.id) AS stimmen,
+                     p.id AS personId, p.name AS personName
               FROM vorschlag v JOIN spiel s ON s.id = v.spiel_id JOIN person p ON p.id = v.proposed_by WHERE v.termin_id = ? ORDER BY v.id`)
-    .all(row.id) as (SpielInput & { id: number; terminId: number; spielId: number; personId: number; personName: string })[]
+    .all(row.id) as (SpielInput & Beliebt & { id: number; terminId: number; spielId: number; personId: number; personName: string })[]
 
   const score = (v: Vorschlag) => v.dafuer.length - v.dagegen.length
   const spiele = games

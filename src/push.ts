@@ -61,17 +61,18 @@ export function createPush(privateKey: string, baseUrl: string): Push {
   return {
     publicKey,
     send: async ({ endpoint, p256dh, auth }, nachricht, ttlSeconds) => {
+      // The full address would allow sending to that device, so log only the service.
+      const { host } = new URL(endpoint)
       try {
         await webpush.sendNotification({ endpoint, keys: { p256dh, auth } }, JSON.stringify(nachricht), {
           vapidDetails: { subject, publicKey, privateKey }, TTL: ttlSeconds, timeout: 10_000,
         })
+        console.log(`Push ok: ${host}`)
         return 'ok'
       } catch (err) {
         const status = err instanceof webpush.WebPushError ? err.statusCode : 0
-        if (status === 404 || status === 410) return 'gone'
-        // The full address would allow sending to that device, so log only the service.
-        console.error(`Push failed: ${new URL(endpoint).hostname}, status ${status}`)
-        return 'failed'
+        console.error(`Push failed: ${host}, status ${status}`)
+        return status === 404 || status === 410 ? 'gone' : 'failed'
       }
     },
   }

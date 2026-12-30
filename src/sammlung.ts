@@ -1,10 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { SpielInput } from './input.ts'
 
-export type Spiel = SpielInput & { id: number }
+/** The average over all evenings, null if nobody has rated the game yet. */
+export type Beliebt = { schnitt: number | null; stimmen: number }
+export type Spiel = SpielInput & Beliebt & { id: number }
 
 const key = (name: string) => name.toLocaleLowerCase('de')
-const COLUMNS = 'id, name, min_players AS minPlayers, max_players AS maxPlayers, minutes, link'
+const COLUMNS = `id, name, min_players AS minPlayers, max_players AS maxPlayers, minutes, link,
+  (SELECT avg(punkte) FROM wertung WHERE spiel_id = spiel.id) AS schnitt, (SELECT count(*) FROM wertung WHERE spiel_id = spiel.id) AS stimmen`
 
 export function list(db: DatabaseSync): Spiel[] {
   const spiele = db.prepare(`SELECT ${COLUMNS} FROM spiel WHERE archiviert = 0`).all() as Spiel[]

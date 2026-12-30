@@ -30,6 +30,9 @@ A small web app for one group of friends to plan their boardgame nights. The UI 
 - Game collection (`/sammlung`): proposing means picking from it, and a newly typed game joins it.
   Anyone can add, edit or take out games. Edits show up on every date. Taking a game out only hides
   it, and adding the same name again brings it back.
+- Ratings ("Wie war’s?"): from the start time on, with no end, anyone can pick a played game and enter the votes of the
+  whole table, one tap on 1 to 10 per vote. Votes carry no name, and the last one can be taken back. The average over all
+  evenings shows next to the game in the collection and when proposing it. The start page offers it until the next day.
 - Installable on phones (manifest and icons, `scripts/make-icons.mjs`). The settings explain how, the start page
   nudges phone users until they install it or tap "Nicht jetzt" (remembered per device).
 - Notifications (optional, need `VAPID_PRIVATE_KEY`): switched on per device, chosen per person under
@@ -65,6 +68,7 @@ Node (runs TypeScript directly, no build step), Hono with server-rendered HTML, 
 | `spiel` | name, players, duration, link, taken out or not | later |
 | `vorschlag` | termin, spiel (unique pair), proposed by | 3 |
 | `stimme` | vorschlag, person (unique pair), +1 or -1 | 3 |
+| `wertung` | termin, spiel, 1 to 10, one row per vote | later |
 
 ## Steps
 - [x] 1. Skeleton, database, invite link, name entry
