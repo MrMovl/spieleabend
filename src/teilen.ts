@@ -9,8 +9,8 @@ export const favourite = (t: Termin): string | undefined => {
   return top && top.dafuer.length > top.dagegen.length ? top.name : undefined
 }
 
-/** A link that opens WhatsApp with a finished message. The person then picks the chat. */
-export function whatsappLink(t: Termin, url: string): string {
+/** The finished message for the group chat, in whatever messenger people use. */
+export function shareText(t: Termin, url: string): string {
   const names = (people: { name: string }[]) => people.map((p) => p.name).join(', ')
   const top = favourite(t)
   const lines = [
@@ -22,5 +22,5 @@ export function whatsappLink(t: Termin, url: string): string {
     top && `Vorne liegt: ${top}`,
     `Sag hier zu oder ab: ${url}`,
   ]
-  return `https://wa.me/?text=${encodeURIComponent(lines.filter(Boolean).join('\n'))}`
+  return lines.filter(Boolean).join('\n')
 }

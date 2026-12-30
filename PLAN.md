@@ -34,8 +34,9 @@ A small web app for one group of friends to plan their boardgame nights. The UI 
   off by default, so the host switches it on). Reminders are up to 3 hours late after an outage, then
   dropped, and never sent twice. Moving a date plans them again.
 - The service worker only shows notifications. It caches nothing.
-- WhatsApp has no interface for posting into a normal private group, and unofficial bots risk a ban. So a person always taps:
-  - Out: "In WhatsApp teilen" on every date opens WhatsApp with a finished message. The app offers it after adding or
+- Group chat, whichever messenger: the app never posts by itself (WhatsApp, for one, offers no way for private groups,
+  and unofficial bots risk a ban). A person always taps:
+  - Out: "Termin teilen" on every date opens the phone's share menu with a finished message, or copies it elsewhere. The app offers it after adding or
     moving a date, and two days before (18:00) it notifies the date's creator if answers are missing (own switch).
     The link is the invite link plus the date (`/einladung/<code>/<termin>`) and leads to the date after joining.
     Its preview shows only the day and time, never names.

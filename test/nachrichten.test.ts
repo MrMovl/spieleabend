@@ -21,11 +21,12 @@ function setup() {
   return { app, db, join }
 }
 
-test('messages are split by sender in all formats WhatsApp produces', () => {
+test('messages are split by sender in the formats of common messengers', () => {
   const expected = [{ von: 'Anna Müller', texte: ['Bin dabei\nund bringe Chips mit', 'Und Kaffee: gern'] }, { von: 'Ben', texte: ['Kann nicht'] }]
   assert.deepEqual(parse('[30.12., 09:15] Anna Müller: Bin dabei\nund bringe Chips mit\n[30.12., 09:16] Ben: Kann nicht\n[30.12., 09:17] Anna Müller: Und Kaffee: gern'), expected)
   assert.deepEqual(parse('30.12.26, 09:15 - Anna Müller: Bin dabei\r\nund bringe Chips mit\r\n30.12.26, 09:16 - Ben: Kann nicht\r\n30.12.26, 09:17 - Anna Müller: Und Kaffee: gern'), expected)
   assert.deepEqual(parse('\u200e[30.12.26, 09:15:02] ~\u202fAnna Müller: Bin dabei\nund bringe Chips mit\n[30.12.26, 09:16:00] Ben: Kann nicht\n[30.12.26, 09:17:44] ~ Anna Müller: Und Kaffee: gern'), expected)
+  assert.deepEqual(parse('Anna Müller, [30.12.26 09:15]\nBin dabei\nund bringe Chips mit\n\nBen, [30.12.26 09:16]\nKann nicht\n\nAnna Müller, [30.12.2026 09:17]\nUnd Kaffee: gern'), expected)
   assert.deepEqual(parse('Ich komme um 19:30: passt?'), [{ von: null, texte: ['Ich komme um 19:30: passt?'] }])
   assert.deepEqual(parse(' \n '), [])
 })
@@ -111,9 +112,9 @@ test('a date can be shared, and the link leads there after joining', async () =>
   const page = await anna.page('/termine/1?teilen=1')
   assert.match(page, /Sag der Gruppe Bescheid/)
   assert.ok(!(await anna.page()).includes('Sag der Gruppe Bescheid'))
-  const href = /data-share href="([^"]+)"/.exec(page)![1]!.replaceAll('&amp;', '&')
+  const message = /data-share="([^"]+)"/.exec(page)![1]!.replaceAll('&amp;', '&')
   const url = `${baseUrl}/einladung/${code}/1`
-  assert.equal(new URL(href).searchParams.get('text'),
+  assert.equal(message,
     `Spieleabend am Freitag, 15. Januar, 19:00 Uhr\nDabei: Anna\nMitgebracht wird: Chips & Dip (Anna)\nSag hier zu oder ab: ${url}`)
 
   const invite = await (await app.request(url)).text()

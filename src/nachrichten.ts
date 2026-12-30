@@ -6,22 +6,24 @@ import type { Antwort } from './termine.ts'
 export type Absender = { von: string | null; texte: string[] }
 export type Vermutung = { antwort: Antwort | null; was: string; kaffee: boolean }
 
-/** "[30.12., 09:15] Anna: text" when copying several messages, "30.12.26, 09:15 - Anna: text" in an export. */
+/** WhatsApp: "[30.12., 09:15] Anna: text" when copying several messages, "30.12.26, 09:15 - Anna: text" in an export. */
 const HEADER = /^\[?\d{1,2}[./]\d{1,2}[./]?(?:\d{2,4})?,? \d{1,2}:\d{2}(?::\d{2})?(?: ?[AP]M)?\]?(?: -)? ([^:]{1,60}): (.*)$/i
+/** Telegram: "Anna, [30.12.26 09:15]" with the text on the following lines. */
+const HEADER_ABOVE = /^([^\[\]]{1,60}), \[\d{1,2}[./]\d{1,2}[./]\d{2,4},? \d{1,2}:\d{2}(?::\d{2})?(?: ?[AP]M)?\]:?()$/i
 
 export function parse(input: string): Absender[] {
   const senders = new Map<string | null, string[]>()
   let current: string[] | undefined
   // Phones add invisible direction marks and narrow spaces.
   for (const line of input.replace(/[\u200e\u200f\u202a-\u202e]/g, '').replace(/[\u00a0\u202f]/g, ' ').split(/\r?\n/)) {
-    const header = HEADER.exec(line.trim())
+    const header = HEADER.exec(line.trim()) ?? HEADER_ABOVE.exec(line.trim())
     if (!header && !line.trim()) continue
     const von = header ? header[1]!.replace(/^~ ?/, '').trim() : null
     if (header || !current) {
       current = senders.get(von) ?? []
       senders.set(von, current)
       current.push((header ? header[2]! : line).trim())
-    } else current.push(`${current.pop()}\n${line.trim()}`)
+    } else current.push(`${current.pop()}\n${line.trim()}`.trim())
   }
   return [...senders].map(([von, texte]) => ({ von, texte }))
 }
@@ -57,7 +59,7 @@ export function guess(texte: string[]): Vermutung {
   }
 }
 
-/** WhatsApp shows names from the address book, so "Anna Müller" may be the player "Anna". */
+/** Messengers show names from the address book, so "Anna Müller" may be the player "Anna". */
 export function findSender(von: string, people: Person[]): Person | undefined {
   const lower = (name: string) => name.toLocaleLowerCase('de')
   const first = (name: string) => lower(name).split(' ')[0]

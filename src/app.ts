@@ -14,7 +14,7 @@ import * as nachrichten from './nachrichten.ts'
 import * as people from './people.ts'
 import * as abos from './push.ts'
 import * as sammlung from './sammlung.ts'
-import { when, whatsappLink } from './teilen.ts'
+import { shareText, when } from './teilen.ts'
 import * as termine from './termine.ts'
 import { berlinTime } from './time.ts'
 import * as views from './views.ts'
@@ -129,7 +129,7 @@ export function createApp({ db, inviteCode, codeWord, push, baseUrl, now = () =>
   const missing = (c: Context<Env>) => refuse(c, 404, 'Den Termin oder das Spiel gibt es nicht mehr.')
   const over = (c: Context<Env>) => refuse(c, 409, 'Dieser Termin ist schon vorbei.')
   const closed = (c: Context<Env>) => refuse(c, 409, 'Der Spieleabend hat begonnen, die Abstimmung ist beendet.')
-  const shareLink = (t: termine.Termin) => whatsappLink(t, `${origin}${invitePath}/${t.id}`)
+  const shareMessage = (t: termine.Termin) => shareText(t, `${origin}${invitePath}/${t.id}`)
   const DAY_TAKEN = 'Für diesen Tag gibt es schon einen Termin.'
 
   const spielOf = (id: string) => (/^\d{1,15}$/.test(id) ? sammlung.find(db, Number(id)) : undefined)
@@ -141,7 +141,7 @@ export function createApp({ db, inviteCode, codeWord, push, baseUrl, now = () =>
     return termin && spiel && { termin, spiel }
   }
 
-  app.get('/', (c) => c.html(views.home(c.get('person'), termine.list(db, clock()), today(), shareLink)))
+  app.get('/', (c) => c.html(views.home(c.get('person'), termine.list(db, clock()), today(), shareMessage)))
 
   app.get('/farbe', (c) => c.redirect('/einstellungen'))
 
@@ -200,7 +200,7 @@ export function createApp({ db, inviteCode, codeWord, push, baseUrl, now = () =>
     const input = parseTermin(values, today())
     const error = !input.ok ? input.error : termine.dayTaken(db, input.value.tag) ? DAY_TAKEN : null
     if (!input.ok || error) {
-      return c.html(views.home(c.get('person'), termine.list(db, clock()), today(), shareLink, { values, error: error! }), 422)
+      return c.html(views.home(c.get('person'), termine.list(db, clock()), today(), shareMessage, { values, error: error! }), 422)
     }
     const id = termine.create(db, input.value, c.get('person').id)
     erinnerungen.plan(db, { id, ...input.value }, clock())
@@ -211,7 +211,7 @@ export function createApp({ db, inviteCode, codeWord, push, baseUrl, now = () =>
 
   app.get('/termine/:id', (c) => {
     const termin = terminOf(c.req.param('id'))
-    return termin ? c.html(views.termin(c.get('person'), termin, sammlung.list(db), today(), shareLink, {}, c.req.query('teilen') === '1')) : missing(c)
+    return termin ? c.html(views.termin(c.get('person'), termin, sammlung.list(db), today(), shareMessage, {}, c.req.query('teilen') === '1')) : missing(c)
   })
 
   app.post('/termine/:id/bearbeiten', async (c) => {
@@ -223,7 +223,7 @@ export function createApp({ db, inviteCode, codeWord, push, baseUrl, now = () =>
     const input = parseTermin(values, today())
     const error = !input.ok ? input.error : termine.dayTaken(db, input.value.tag, termin.id) ? DAY_TAKEN : null
     if (!input.ok || error) {
-      return c.html(views.termin(c.get('person'), termin, sammlung.list(db), today(), shareLink, { termin: { values, error: error! } }), 422)
+      return c.html(views.termin(c.get('person'), termin, sammlung.list(db), today(), shareMessage, { termin: { values, error: error! } }), 422)
     }
     const moved = input.value.tag !== termin.tag
     if (moved) termine.move(db, termin, input.value)
@@ -336,7 +336,7 @@ export function createApp({ db, inviteCode, codeWord, push, baseUrl, now = () =>
     const termin = terminOf(c.req.param('id'))
     if (!termin) return missing(c)
     if (termin.gestartet) return closed(c)
-    const refuseSpiel = (error: string) => c.html(views.termin(c.get('person'), termin, sammlung.list(db), today(), shareLink, { spiel: { values, error } }), 422)
+    const refuseSpiel = (error: string) => c.html(views.termin(c.get('person'), termin, sammlung.list(db), today(), shareMessage, { spiel: { values, error } }), 422)
 
     let spielId: number
     if (values.spiel !== undefined) {

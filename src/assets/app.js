@@ -26,12 +26,35 @@ document.addEventListener('submit', async (event) => {
     }
     // The message to share names who is coming, so it has to follow.
     const share = document.querySelector('.felt [data-share]')
-    if (share) for (const link of document.querySelectorAll('[data-share]')) link.href = share.href
+    if (share) for (const other of document.querySelectorAll('[data-share]')) other.dataset.share = share.dataset.share
     document.getElementById(button.dataset.focus ?? button.id)?.focus({ preventScroll: true })
   } catch {
     location.reload()
   }
 })
+
+// Phones open their share menu with every messenger in it. Elsewhere the message is copied.
+if (navigator.share || navigator.clipboard) {
+  document.documentElement.classList.add('can-share')
+  document.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-share]')
+    if (!button) return
+    const text = button.dataset.share
+    const status = button.parentElement.querySelector('[role=status]')
+    status.textContent = ''
+    try {
+      if (navigator.share) return await navigator.share({ text })
+    } catch (err) {
+      if (err.name === 'AbortError') return // closed the menu
+    }
+    try {
+      await navigator.clipboard.writeText(text)
+      status.textContent = 'Kopiert. Jetzt nur noch in den Chat einfügen.'
+    } catch {
+      status.textContent = 'Das Teilen hat nicht geklappt.'
+    }
+  })
+}
 
 // The copy button only appears where copying works. The link itself is always there to select.
 if (navigator.clipboard) {

@@ -166,7 +166,7 @@ const bring = (t: Termin, me: Person, home: boolean) => {
   </details>`
 }
 
-/** Builds the link that opens WhatsApp with a message about the date. */
+/** Builds the message about a date that people send to their group chat. */
 type Share = (t: Termin) => string
 
 /** The felt panel: when it is, who is coming, who wants coffee, who brings snacks. */
@@ -196,7 +196,7 @@ const tisch = (t: Termin, me: Person, home: boolean, share: Share) => {
     <div class="coffee">${snack}${t.mitbringsel.length
       ? html`<ul class="snacks">${t.mitbringsel.map((m) => html`<li><strong>${m.name}:</strong> ${m.was}</li>`)}</ul>`
       : html`<span>Bisher keine Snacks oder Getränke eingetragen</span>`}</div>
-    ${!t.vorbei && html`<p class="actions"><a class="button toggle" data-share href="${share(t)}" target="_blank" rel="noopener noreferrer">In WhatsApp teilen</a></p>`}
+    ${!t.vorbei && html`<div class="actions share-only"><button type="button" class="toggle" data-share="${share(t)}">Termin teilen</button><span role="status"></span></div>`}
   </section>`
 }
 
@@ -341,13 +341,13 @@ const spiel = (s: Vorschlag, t: Termin, me: Person) => {
 export function termin(me: Person, t: Termin, spiele: Spiel[], today: string, share: Share, rejected: { termin?: Rejected; spiel?: Rejected } = {}, tellGroup = false) {
   return layout(fullDate(t.tag), html`
     <p class="back"><a href="/">Alle Termine</a></p>
-    ${tellGroup && !t.vorbei && html`<section class="nudge">
+    ${tellGroup && !t.vorbei && html`<section class="nudge share-only">
       <h2>Sag der Gruppe Bescheid</h2>
-      <p>Die Nachricht ist schon fertig, du wählst nur noch den Chat aus.</p>
-      <div class="actions"><a class="button" data-share href="${share(t)}" target="_blank" rel="noopener noreferrer">In WhatsApp teilen</a></div>
+      <p>Die Nachricht ist schon fertig, du musst sie nur noch in euren Chat schicken.</p>
+      <div class="actions"><button type="button" data-share="${share(t)}">Termin teilen</button><span role="status"></span></div>
     </section>`}
     ${tisch(t, me, false, share)}
-    ${!t.vorbei && html`<p><a class="button quiet" href="/uebernehmen?termin=${t.id}">Nachrichten aus WhatsApp eintragen</a></p>`}
+    ${!t.vorbei && html`<p><a class="button quiet" href="/uebernehmen?termin=${t.id}">Nachrichten aus dem Chat eintragen</a></p>`}
     <section id="spiele">
       <h2>Spiele</h2>
       ${t.gestartet && html`<p>Die Abstimmung ist beendet.</p>`}
@@ -387,9 +387,9 @@ export function termin(me: Person, t: Termin, spiele: Spiel[], today: string, sh
 export const uebernehmen = (me: Person, kommend: Termin[], o: { text: string; termin?: string | undefined; error?: string }) =>
   layout('Nachrichten eintragen', html`
     <p class="back"><a href="/">Alle Termine</a></p>
-    <h1>Nachrichten aus WhatsApp eintragen</h1>
+    <h1>Nachrichten aus dem Chat eintragen</h1>
     ${kommend.length ? html`
-    <p>Halte in WhatsApp eine Nachricht gedrückt, tippe bei Bedarf weitere an und wähle „Kopieren“. Füge alles hier ein. Im nächsten Schritt prüfst du, was eingetragen wird.</p>
+    <p>Kopiere eine oder mehrere Nachrichten aus eurem Chat und füge sie hier ein. In den meisten Messengern hältst du dafür eine Nachricht gedrückt. Im nächsten Schritt prüfst du, was eingetragen wird.</p>
     <form class="stack" method="post" action="/uebernehmen">
       <label>Termin <select name="termin">${kommend.map((t) => html`<option value="${t.id}" ${String(t.id) === o.termin ? 'selected' : ''}>${weekday(t.tag)}, ${dayMonth(t.tag)}</option>`)}</select></label>
       <label>Nachrichten <textarea name="text" rows="8" required maxlength="8000" placeholder="Ich bin dabei und bringe Chips mit!">${o.text}</textarea></label>

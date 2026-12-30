@@ -30,7 +30,7 @@ export const manifest = JSON.stringify({
   lang: 'de',
   start_url: '/',
   scope: '/',
-  // Lets Android offer the installed app when sharing text, for example WhatsApp messages.
+  // Lets Android offer the installed app when sharing text, for example chat messages.
   share_target: { action: '/uebernehmen', method: 'GET', params: { text: 'text' } },
   display: 'standalone',
   background_color: '#17453b',

@@ -5,7 +5,7 @@ A small web app for one group of friends to plan their boardgame nights. The int
 - Say whether you are coming, order coffee and enter which snacks you bring
 - Propose games from a shared collection and vote for or against them
 - Optional push notifications, installable on phones
-- Share a date in a WhatsApp group with one tap, and enter answers from copied chat messages
+- Share a date in your group chat, whichever messenger you use, and enter answers from copied chat messages
 - No accounts: one invite link for the group, then only a name
 
 It is built for people who trust each other. Anyone with the invite link can join, and can also sign in under a

@@ -146,3 +146,4 @@ input, textarea, select { width: 100%; min-width: 0; min-height: 2.75rem; paddin
 .entry .new-name { display: none; }
 .entry:has(option[value=neu]:checked) .new-name { display: grid; }
 blockquote { margin: 0; padding: .1rem 0 .1rem .8rem; border-left: 3px solid var(--wood); color: var(--soft); white-space: pre-line; }
+html:not(.can-share) .share-only { display: none; }
